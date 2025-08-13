@@ -1,6 +1,7 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -18,7 +19,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
-import { Plus, Search, MoreHorizontal, Edit, Trash2, Eye } from "lucide-react"
+import { Plus, Search, MoreHorizontal, Edit, Trash2, Eye, LogOut } from "lucide-react"
+import { useAuth } from "@/contexts/AuthContext"
 
 // Mock data for admin
 const adminArticles = [
@@ -63,6 +65,32 @@ const adminArticles = [
 export default function AdminPage() {
   const [searchTerm, setSearchTerm] = useState("")
   const [articles, setArticles] = useState(adminArticles)
+  const { user, loading, signOut } = useAuth()
+  const router = useRouter()
+
+  useEffect(() => {
+    // 로그인되지 않은 경우 로그인 페이지로 리다이렉트
+    if (!loading && !user) {
+      router.push("/login?redirect=/admin")
+    }
+  }, [user, loading, router])
+
+  const handleLogout = async () => {
+    await signOut()
+    router.push("/login")
+  }
+
+  // 로딩 중이거나 로그인되지 않은 경우 로딩 표시
+  if (loading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-foreground mx-auto mb-4"></div>
+          <p className="text-muted-foreground">인증 확인 중...</p>
+        </div>
+      </div>
+    )
+  }
 
   const filteredArticles = articles.filter(
     (article) =>
@@ -103,12 +131,19 @@ export default function AdminPage() {
           <div>
             <h1 className="text-3xl font-bold text-foreground">글 관리</h1>
             <p className="text-muted-foreground mt-2">블로그 글을 작성하고 관리하세요</p>
+            <p className="text-sm text-muted-foreground mt-1">로그인: {user.email}</p>
           </div>
-          <Button asChild>
-            <Link href="/admin/new-article" className="flex items-center gap-2">
-              <Plus className="h-4 w-4" />새 글 작성
-            </Link>
-          </Button>
+          <div className="flex items-center gap-3">
+            <Button asChild>
+              <Link href="/admin/new-article" className="flex items-center gap-2">
+                <Plus className="h-4 w-4" />새 글 작성
+              </Link>
+            </Button>
+            <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2">
+              <LogOut className="h-4 w-4" />
+              로그아웃
+            </Button>
+          </div>
         </div>
 
         <div className="space-y-6">
