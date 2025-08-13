@@ -43,17 +43,17 @@ const recentArticles = [
 
 export default function HomePage() {
   return (
-    <div className="space-y-16">
+    <div className="space-y-3">
       {/* Hero Section */}
-      <section className="bg-background py-20">
+      <section className="bg-background py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="text-center">
             <h1 className="text-4xl font-bold tracking-tight text-foreground sm:text-6xl">개발 강사 마선옥의 블로그</h1>
-            <p className="mt-6 text-lg leading-8 text-muted-foreground max-w-2xl mx-auto">
+            <p className="mt-4 text-lg leading-8 text-muted-foreground max-w-2xl mx-auto">
               개발과 교육에 대한 경험과 지식을 나누는 공간입니다. 실무에서 얻은 인사이트와 최신 기술 트렌드를 함께
               탐구해보세요.
             </p>
-            <div className="mt-10 flex items-center justify-center gap-x-6">
+            <div className="mt-6 flex items-center justify-center gap-x-3">
               <Button asChild size="lg">
                 <Link href="/articles">최신 글 보기</Link>
               </Button>
@@ -66,24 +66,23 @@ export default function HomePage() {
       </section>
 
       {/* Recent Articles Section */}
-      <section className="py-16">
+      <section className="py-4">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12">
+          <div className="text-center mb-3">
             <h2 className="text-3xl font-bold tracking-tight text-foreground">최근 글</h2>
-            <p className="mt-4 text-lg text-muted-foreground">최근에 작성한 개발 관련 글들을 확인해보세요</p>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             {recentArticles.map((article) => (
               <Card key={article.id} className="hover:shadow-lg transition-shadow">
-                <CardHeader>
+                <CardHeader className="pb-2">
                   <CardTitle className="text-xl">{article.title}</CardTitle>
                   <CardDescription className="text-sm text-muted-foreground">
                     {article.date} · {article.readTime} 읽기
                   </CardDescription>
                 </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground mb-4">{article.description}</p>
+                <CardContent className="pt-0">
+                  <p className="text-muted-foreground mb-2">{article.description}</p>
                   <Button variant="outline" size="sm" asChild>
                     <Link href={`/articles/${article.id}`}>읽어보기</Link>
                   </Button>
@@ -92,7 +91,7 @@ export default function HomePage() {
             ))}
           </div>
 
-          <div className="text-center mt-12">
+          <div className="text-center mt-3">
             <Button asChild variant="outline" size="lg">
               <Link href="/articles">모든 글 보기</Link>
             </Button>

@@ -1,7 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Mail, Github, Linkedin } from "lucide-react"
+import { Mail } from "lucide-react"
 
 export default function AboutPage() {
   const skills = [
@@ -155,22 +155,13 @@ export default function AboutPage() {
           <CardHeader>
             <CardTitle className="text-2xl">연락처</CardTitle>
             <CardDescription>궁금한 점이 있으시면 언제든 연락해주세요</CardDescription>
+            <div className="pt-1">
+              <p className="text-muted-foreground">
+                이메일 : <span className="text-foreground font-medium">soma@kcc.co.kr</span>
+              </p>
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col sm:flex-row gap-4">
-              <Button variant="outline" className="flex items-center gap-2 bg-transparent">
-                <Mail className="h-4 w-4" />
-                sunok.ma@example.com
-              </Button>
-              <Button variant="outline" className="flex items-center gap-2 bg-transparent">
-                <Github className="h-4 w-4" />
-                GitHub
-              </Button>
-              <Button variant="outline" className="flex items-center gap-2 bg-transparent">
-                <Linkedin className="h-4 w-4" />
-                LinkedIn
-              </Button>
-            </div>
           </CardContent>
         </Card>
       </div>
