@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -18,7 +18,27 @@ export default function LoginPage() {
   const [error, setError] = useState("")
   const [isLoading, setIsLoading] = useState(false)
   const router = useRouter()
-  const { signIn } = useAuth()
+  const { signIn, user, loading: authLoading } = useAuth()
+
+  // 이미 로그인된 사용자는 admin 페이지로 리다이렉트
+  useEffect(() => {
+    if (!authLoading && user) {
+      const redirectTo = new URLSearchParams(window.location.search).get("redirect") || "/admin"
+      router.push(redirectTo)
+    }
+  }, [user, authLoading, router])
+
+  // 로딩 중이거나 이미 로그인된 경우 로딩 화면 표시
+  if (authLoading || user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-foreground mx-auto mb-4"></div>
+          <p className="text-muted-foreground">로그인 확인 중...</p>
+        </div>
+      </div>
+    )
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -31,9 +51,11 @@ export default function LoginPage() {
       if (error) {
         setError(error.message)
       } else {
-        // 로그인 성공 시 원래 요청한 페이지로 리다이렉트
-        const redirectTo = new URLSearchParams(window.location.search).get("redirect") || "/admin"
-        router.push(redirectTo)
+        // 로그인 성공 시 잠시 대기 후 리다이렉트
+        setTimeout(() => {
+          const redirectTo = new URLSearchParams(window.location.search).get("redirect") || "/admin"
+          router.push(redirectTo)
+        }, 500)
       }
     } catch (err) {
       setError("로그인 중 오류가 발생했습니다.")
@@ -90,6 +112,7 @@ export default function LoginPage() {
                     size="sm"
                     className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent"
                     onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 표시하기"}
                   >
                     {showPassword ? (
                       <EyeOff className="h-4 w-4" />

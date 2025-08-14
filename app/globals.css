@@ -3,6 +3,60 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Tailwind CSS v4의 기본 스타일 오버라이드 */
+@layer base {
+  html,
+  :host {
+    text-size-adjust: 100% !important;
+    -webkit-text-size-adjust: 100% !important;
+    -moz-text-size-adjust: 100% !important;
+    -ms-text-size-adjust: 100% !important;
+  }
+}
+
+/* :host 요소에 대한 강제 오버라이드 */
+:host {
+  text-size-adjust: 100% !important;
+  -webkit-text-size-adjust: 100% !important;
+  -moz-text-size-adjust: 100% !important;
+  -ms-text-size-adjust: 100% !important;
+}
+
+/* 모든 웹 컴포넌트에 대한 text-size-adjust 설정 */
+*:host {
+  text-size-adjust: 100% !important;
+  -webkit-text-size-adjust: 100% !important;
+  -moz-text-size-adjust: 100% !important;
+  -ms-text-size-adjust: 100% !important;
+}
+
+/* Tailwind CSS v4 스타일 완전 오버라이드 */
+html:host,
+body:host,
+:host html,
+:host body {
+  text-size-adjust: 100% !important;
+  -webkit-text-size-adjust: 100% !important;
+  -moz-text-size-adjust: 100% !important;
+  -ms-text-size-adjust: 100% !important;
+}
+
+/* 최신 브라우저 호환성을 위한 text-size-adjust 설정 */
+html {
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  -ms-text-size-adjust: 100%;
+}
+
+/* 모바일 디바이스에서 텍스트 크기 자동 조정 방지 */
+body {
+  text-size-adjust: 100%;
+  -webkit-text-size-adjust: 100%;
+  -moz-text-size-adjust: 100%;
+  -ms-text-size-adjust: 100%;
+}
+
 :root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -11,6 +11,8 @@ import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { ArrowLeft, Save, Eye, X } from "lucide-react"
+import { useAuth } from "@/contexts/AuthContext"
+import { createArticle } from "@/lib/articles"
 
 const categories = [
   "React",
@@ -27,6 +29,7 @@ const categories = [
 
 export default function NewArticlePage() {
   const router = useRouter()
+  const { user, loading: authLoading } = useAuth()
   const [title, setTitle] = useState("")
   const [description, setDescription] = useState("")
   const [content, setContent] = useState("")
@@ -34,6 +37,27 @@ export default function NewArticlePage() {
   const [tags, setTags] = useState<string[]>([])
   const [newTag, setNewTag] = useState("")
   const [status, setStatus] = useState("draft")
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState("")
+
+  // 로그인 체크
+  useEffect(() => {
+    if (!authLoading && !user) {
+      router.push('/login?redirect=/admin/new-article')
+    }
+  }, [user, authLoading, router])
+
+  // 로딩 중이거나 로그인하지 않은 경우 로딩 화면 표시
+  if (authLoading || !user) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-foreground mx-auto mb-4"></div>
+          <p className="text-muted-foreground">인증 확인 중...</p>
+        </div>
+      </div>
+    )
+  }
 
   const handleAddTag = () => {
     if (newTag.trim() && !tags.includes(newTag.trim())) {
@@ -46,19 +70,28 @@ export default function NewArticlePage() {
     setTags(tags.filter((tag) => tag !== tagToRemove))
   }
 
-  const handleSave = (saveStatus: string) => {
-    // Here you would typically save to a database
-    console.log("Saving article:", {
-      title,
-      description,
-      content,
-      category,
-      tags,
-      status: saveStatus,
-    })
-
-    // Redirect back to admin
-    router.push("/admin")
+  const handleSave = async (saveStatus: string) => {
+    if (!user) {
+      router.push('/login?redirect=/admin/new-article')
+      return
+    }
+    setSaving(true)
+    setError("")
+    try {
+      await createArticle({
+        title,
+        description,
+        content,
+        category,
+        isPublished: saveStatus === 'published',
+        authorId: user.id,
+      })
+      router.push("/admin")
+    } catch (e: any) {
+      setError(e?.message ?? '저장 중 오류가 발생했습니다.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -80,13 +113,13 @@ export default function NewArticlePage() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Button variant="outline" onClick={() => handleSave("draft")}>
+            <Button variant="outline" onClick={() => handleSave("draft")} disabled={saving}>
               <Save className="h-4 w-4 mr-2" />
-              초안 저장
+              {saving ? '저장 중...' : '초안 저장'}
             </Button>
-            <Button onClick={() => handleSave("published")}>
+            <Button onClick={() => handleSave("published")} disabled={saving}>
               <Eye className="h-4 w-4 mr-2" />
-              게시하기
+              {saving ? '게시 중...' : '게시하기'}
             </Button>
           </div>
         </div>

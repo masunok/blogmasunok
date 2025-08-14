@@ -1,47 +1,57 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { supabase } from "@/lib/supabase"
+import type { ArticleRow } from "@/lib/articles"
 
-// Mock data for recent articles
-const recentArticles = [
-  {
-    id: 1,
-    title: "React 18의 새로운 기능들",
-    description: "React 18에서 추가된 Concurrent Features와 Suspense의 활용법을 알아봅시다.",
-    date: "2025-01-10",
-    readTime: "5분",
-  },
-  {
-    id: 2,
-    title: "Next.js App Router 완벽 가이드",
-    description: "Next.js 13+의 App Router를 활용한 모던 웹 개발 방법론을 소개합니다.",
-    date: "2025-01-08",
-    readTime: "8분",
-  },
-  {
-    id: 3,
-    title: "TypeScript 고급 타입 시스템",
-    description: "TypeScript의 고급 타입 기능들을 활용해 더 안전한 코드를 작성하는 방법입니다.",
-    date: "2025-01-05",
-    readTime: "12분",
-  },
-  {
-    id: 4,
-    title: "효과적인 코드 리뷰 방법",
-    description: "팀 개발에서 코드 품질을 높이는 리뷰 문화 만들기에 대해 이야기합니다.",
-    date: "2025-01-03",
-    readTime: "6분",
-  },
-  {
-    id: 5,
-    title: "웹 성능 최적화 실전 가이드",
-    description: "실제 프로젝트에서 적용할 수 있는 웹 성능 최적화 기법들을 정리했습니다.",
-    date: "2025-01-01",
-    readTime: "10분",
-  },
-]
+export const revalidate = 0
+export const dynamic = "force-dynamic"
 
-export default function HomePage() {
+export default async function HomePage() {
+  let articles: ArticleRow[] = []
+  let allArticles: ArticleRow[] = []
+  let error: Error | null = null
+  
+  try {
+    console.log('HomePage - Fetching all articles from database...')
+    
+    // 데이터베이스에서 모든 글을 가져온 후 published = true인 글만 필터링
+    const { data: allArticles, error } = await supabase
+      .from('articles')
+      .select('*')
+      .order('created_at', { ascending: false })
+
+    if (error) {
+      console.error('HomePage - Error fetching articles:', error)
+      throw error
+    }
+
+    console.log('HomePage - All articles from DB:', allArticles)
+    console.log('HomePage - Total articles count:', allArticles?.length || 0)
+
+    // published = true인 글만 필터링
+    const publishedArticles = allArticles?.filter(article => article.published === true) || []
+    console.log('HomePage - Published articles count:', publishedArticles.length)
+    console.log('HomePage - Published articles:', publishedArticles.map(a => ({ id: a.id, title: a.title, published: a.published })))
+    
+    // 각 글의 상태 로깅
+    if (allArticles && allArticles.length > 0) {
+      allArticles.forEach((article, index) => {
+        console.log(`HomePage - Article ${index + 1}:`, {
+          id: article.id,
+          title: article.title,
+          published: article.published
+        })
+      })
+    }
+
+    // articles 변수에 publishedArticles 할당
+    articles = publishedArticles
+  } catch (err) {
+    console.error('HomePage - Error fetching articles:', err)
+    error = err instanceof Error ? err : new Error('Unknown error')
+  }
+  
   return (
     <div className="space-y-3">
       {/* Hero Section */}
@@ -55,47 +65,81 @@ export default function HomePage() {
             </p>
             <div className="mt-6 flex items-center justify-center gap-x-3">
               <Button asChild size="lg">
-                <Link href="/articles">최신 글 보기</Link>
+                <Link href="/articles">모든 글 보기</Link>
               </Button>
               <Button variant="outline" asChild size="lg">
                 <Link href="/about">소개 보기</Link>
               </Button>
             </div>
+            <p className="mt-6 text-lg text-muted-foreground">
+              최근에 게시된 블로그 글들을 확인해보세요
+            </p>
           </div>
         </div>
       </section>
 
-      {/* Recent Articles Section */}
-      <section className="py-4">
+      {/* Published Articles Section */}
+      <section className="py-2">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-3">
-            <h2 className="text-3xl font-bold tracking-tight text-foreground">최근 글</h2>
-          </div>
+          {articles.length > 0 ? (
+            <>
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {articles.map((article) => (
+                  <Card key={article.id} className="hover:shadow-lg transition-shadow h-full flex flex-col">
+                    <CardHeader className="flex-1">
+                      {/* 제목 - 굵고 크게 */}
+                      <CardTitle className="text-xl font-bold line-clamp-2 mb-3">
+                        {article.title}
+                      </CardTitle>
+                      
+                      {/* 설명 - 보통 크기 */}
+                      {article.description && (
+                        <CardDescription className="text-base text-muted-foreground line-clamp-3 mb-3">
+                          {article.description}
+                        </CardDescription>
+                      )}
+                      
+                      {/* 수정일 - 보통 크기 */}
+                      <div className="text-sm text-muted-foreground">
+                        수정일: {new Date(article.updated_at).toISOString().slice(0,10)}
+                      </div>
+                    </CardHeader>
+                    
+                    <CardContent className="pt-0">
+                      {/* 읽기 버튼 - 실선 테두리에 굵게 */}
+                      <Button variant="outline" size="sm" asChild className="w-full font-bold">
+                        <Link href={`/articles/${article.id}`}>읽기</Link>
+                      </Button>
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
 
-          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-            {recentArticles.map((article) => (
-              <Card key={article.id} className="hover:shadow-lg transition-shadow">
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-xl">{article.title}</CardTitle>
-                  <CardDescription className="text-sm text-muted-foreground">
-                    {article.date} · {article.readTime} 읽기
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="pt-0">
-                  <p className="text-muted-foreground mb-2">{article.description}</p>
-                  <Button variant="outline" size="sm" asChild>
-                    <Link href={`/articles/${article.id}`}>읽어보기</Link>
-                  </Button>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          <div className="text-center mt-3">
-            <Button asChild variant="outline" size="lg">
-              <Link href="/articles">모든 글 보기</Link>
-            </Button>
-          </div>
+              <div className="text-center mt-6">
+                <Button asChild variant="outline" size="lg">
+                  <Link href="/articles">더 많은 글 보기</Link>
+                </Button>
+              </div>
+            </>
+          ) : (
+            <div className="text-center py-12">
+              <div className="text-muted-foreground mb-4">
+                <p className="text-lg font-medium mb-2">아직 게시된 글이 없습니다</p>
+                <p className="text-sm">admin 페이지에서 첫 번째 블로그 글을 작성해보세요!</p>
+              </div>
+              <div className="space-y-3">
+                <Button asChild variant="outline" size="lg">
+                  <Link href="/admin/new-article" className="flex items-center gap-2">
+                    ✍️ 새 글 작성하기
+                  </Link>
+                </Button>
+                <div className="text-xs text-muted-foreground space-y-1">
+                  <p>📝 글 작성 후 "게시하기" 버튼을 클릭하면 home 페이지에 표시됩니다</p>
+                  <p>💡 초안으로 저장하면 나중에 수정할 수 있습니다</p>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </section>
     </div>

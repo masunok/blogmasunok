@@ -21,67 +21,95 @@ import {
 } from "@/components/ui/alert-dialog"
 import { Plus, Search, MoreHorizontal, Edit, Trash2, Eye, LogOut } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
-
-// Mock data for admin
-const adminArticles = [
-  {
-    id: 1,
-    title: "React 18의 새로운 기능들",
-    status: "published",
-    category: "React",
-    views: 1250,
-    date: "2025-01-10",
-    lastModified: "2025-01-10",
-  },
-  {
-    id: 2,
-    title: "Next.js App Router 완벽 가이드",
-    status: "published",
-    category: "Next.js",
-    views: 890,
-    date: "2025-01-08",
-    lastModified: "2025-01-09",
-  },
-  {
-    id: 3,
-    title: "TypeScript 고급 타입 시스템",
-    status: "draft",
-    category: "TypeScript",
-    views: 0,
-    date: "2025-01-05",
-    lastModified: "2025-01-07",
-  },
-  {
-    id: 4,
-    title: "효과적인 코드 리뷰 방법",
-    status: "published",
-    category: "개발 문화",
-    views: 567,
-    date: "2025-01-03",
-    lastModified: "2025-01-03",
-  },
-]
+import type { ArticleRow } from "@/lib/articles"
+import { supabase } from "@/lib/supabase"
 
 export default function AdminPage() {
   const [searchTerm, setSearchTerm] = useState("")
-  const [articles, setArticles] = useState(adminArticles)
-  const { user, loading, signOut } = useAuth()
+  const [articles, setArticles] = useState<ArticleRow[]>([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const { user, loading: authLoading, signOut } = useAuth()
   const router = useRouter()
 
   useEffect(() => {
-    // 로그인되지 않은 경우 로그인 페이지로 리다이렉트
-    if (!loading && !user) {
-      router.push("/login?redirect=/admin")
-    }
-  }, [user, loading, router])
+    if (!authLoading && !user) router.push("/login?redirect=/admin")
+  }, [user, authLoading, router])
 
-  const handleLogout = async () => {
-    await signOut()
-    router.push("/login")
+  useEffect(() => {
+    async function loadArticles() {
+      if (!user) return
+      
+      setLoading(true)
+      setError(null)
+      
+      try {
+        console.log('AdminPage - Loading articles...')
+        const { data, error } = await supabase
+          .from("articles")
+          .select("*")
+          .order("created_at", { ascending: false })
+        
+        if (error) {
+          console.error('AdminPage - Error loading articles:', error)
+          setError(`글 목록을 불러오는 중 오류가 발생했습니다: ${error.message}`)
+          return
+        }
+        
+        console.log('AdminPage - Articles loaded:', data)
+        if (data) {
+          setArticles(data as ArticleRow[])
+          console.log('AdminPage - Articles count:', data.length)
+          // 각 글의 상세 정보 로깅
+          data.forEach((article, index) => {
+            console.log(`AdminPage - Article ${index + 1}:`, {
+              id: article.id,
+              title: article.title,
+              is_published: article.is_published,
+              created_at: article.created_at
+            })
+          })
+        } else {
+          setArticles([])
+          console.log('AdminPage - No articles found')
+        }
+      } catch (error) {
+        console.error('AdminPage - Unexpected error loading articles:', error)
+        setError('글 목록을 불러오는 중 예상치 못한 오류가 발생했습니다.')
+      } finally {
+        setLoading(false)
+      }
+    }
+    
+    loadArticles()
+  }, [user])
+
+  const handleTogglePublish = async (id: string, current: boolean) => {
+    const { data, error } = await supabase
+      .from("articles")
+      .update({ is_published: !current })
+      .eq("id", id)
+      .select("*")
+      .single()
+    if (!error && data) {
+      setArticles((prev) => prev.map((a) => (a.id === id ? (data as ArticleRow) : a)))
+    }
   }
 
-  // 로딩 중이거나 로그인되지 않은 경우 로딩 표시
-  if (loading || !user) {
+  const handleDeleteArticle = async (id: string) => {
+    const { error } = await supabase.from("articles").delete().eq("id", id)
+    if (!error) setArticles((prev) => prev.filter((a) => a.id !== id))
+  }
+
+  const getStatusColor = (isPublished: boolean) => {
+    return isPublished
+      ? "bg-green-100 text-green-800 border-green-200"
+      : "bg-yellow-100 text-yellow-800 border-yellow-200"
+  }
+
+  const getStatusText = (isPublished: boolean) => (isPublished ? "게시됨" : "초안")
+
+  if (authLoading || !user) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -92,37 +120,12 @@ export default function AdminPage() {
     )
   }
 
-  const filteredArticles = articles.filter(
-    (article) =>
-      article.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      article.category.toLowerCase().includes(searchTerm.toLowerCase()),
-  )
-
-  const handleDeleteArticle = (id: number) => {
-    setArticles(articles.filter((article) => article.id !== id))
-  }
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "published":
-        return "bg-green-100 text-green-800 border-green-200"
-      case "draft":
-        return "bg-yellow-100 text-yellow-800 border-yellow-200"
-      default:
-        return "bg-gray-100 text-gray-800 border-gray-200"
-    }
-  }
-
-  const getStatusText = (status: string) => {
-    switch (status) {
-      case "published":
-        return "게시됨"
-      case "draft":
-        return "초안"
-      default:
-        return status
-    }
-  }
+  const filteredArticles = articles.filter((article) => {
+    const matchesSearch =
+      (article.title ?? "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (article.category ?? "").toLowerCase().includes(searchTerm.toLowerCase())
+    return matchesSearch
+  })
 
   return (
     <div className="py-16">
@@ -139,7 +142,7 @@ export default function AdminPage() {
                 <Plus className="h-4 w-4" />새 글 작성
               </Link>
             </Button>
-            <Button variant="outline" onClick={handleLogout} className="flex items-center gap-2">
+            <Button variant="outline" onClick={async () => { await signOut(); router.push("/login") }} className="flex items-center gap-2">
               <LogOut className="h-4 w-4" />
               로그아웃
             </Button>
@@ -164,80 +167,117 @@ export default function AdminPage() {
             </Button>
           </div>
 
+          {/* Error Message */}
+          {error && (
+            <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+              <div className="flex items-center gap-2">
+                <div className="text-red-600 font-medium">오류 발생</div>
+                <span className="text-red-600 text-sm">{error}</span>
+              </div>
+            </div>
+          )}
+
           {/* Articles Table */}
           <Card>
             <CardHeader>
               <CardTitle>글 목록</CardTitle>
-              <CardDescription>모든 블로그 글을 관리하세요</CardDescription>
+              <CardDescription>
+                {loading ? "글 목록을 불러오는 중..." : `총 ${articles.length}개의 글`}
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                {filteredArticles.map((article) => (
-                  <div
-                    key={article.id}
-                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50"
-                  >
-                    <div className="flex-1">
-                      <div className="flex items-center gap-3 mb-2">
-                        <h3 className="font-medium">{article.title}</h3>
-                        <Badge className={getStatusColor(article.status)}>{getStatusText(article.status)}</Badge>
-                      </div>
-                      <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                        <span>{article.category}</span>
-                        <span>조회수 {article.views}</span>
-                        <span>작성일 {article.date}</span>
-                        <span>수정일 {article.lastModified}</span>
-                      </div>
-                    </div>
-
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="sm">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem asChild>
-                          <Link href={`/articles/${article.id}`} className="flex items-center gap-2">
-                            <Eye className="h-4 w-4" />
-                            보기
-                          </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                          <Link href={`/admin/edit/${article.id}`} className="flex items-center gap-2">
-                            <Edit className="h-4 w-4" />
-                            수정
-                          </Link>
-                        </DropdownMenuItem>
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                              <Trash2 className="h-4 w-4 mr-2" />
-                              삭제
-                            </DropdownMenuItem>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>글을 삭제하시겠습니까?</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                이 작업은 되돌릴 수 없습니다. 글이 영구적으로 삭제됩니다.
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>취소</AlertDialogCancel>
-                              <AlertDialogAction onClick={() => handleDeleteArticle(article.id)}>
-                                삭제
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
+              {loading ? (
+                <div className="text-center py-8">
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-foreground mx-auto mb-4"></div>
+                  <p className="text-muted-foreground">글 목록을 불러오는 중...</p>
+                </div>
+              ) : articles.length === 0 ? (
+                <div className="text-center py-8">
+                  <div className="text-muted-foreground mb-4">
+                    <p className="text-lg font-medium mb-2">아직 작성된 글이 없습니다</p>
+                    <p className="text-sm">첫 번째 블로그 글을 작성해보세요!</p>
                   </div>
-                ))}
-              </div>
+                  <Button asChild>
+                    <Link href="/admin/new-article" className="flex items-center gap-2">
+                      <Plus className="h-4 w-4" />
+                      새 글 작성하기
+                    </Link>
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {filteredArticles.map((article) => (
+                    <div
+                      key={article.id}
+                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-muted/50"
+                    >
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-2">
+                          <h3 className="font-medium">{article.title}</h3>
+                          <Badge className={getStatusColor(article.is_published)}>{getStatusText(article.is_published)}</Badge>
+                        </div>
+                        <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                          <span>{article.category ?? "기타"}</span>
+                          <span>조회수 {article.views ?? 0}</span>
+                          <span>작성일 {new Date(article.created_at).toISOString().slice(0,10)}</span>
+                        </div>
+                      </div>
 
-              {filteredArticles.length === 0 && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="ghost" size="sm" aria-label="글 관리 메뉴">
+                            <MoreHorizontal className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem asChild>
+                            <Link 
+                              href={`/admin/${article.id}?title=${encodeURIComponent(article.title)}&content=${encodeURIComponent(article.content)}&description=${encodeURIComponent(article.description || '')}&category=${encodeURIComponent(article.category || '')}&is_published=${article.is_published}&created_at=${article.created_at}&views=${article.views || 0}`} 
+                              className="flex items-center gap-2"
+                            >
+                              <Eye className="h-4 w-4" />
+                              보기
+                            </Link>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem asChild>
+                            <Link href={`/admin/edit/${article.id}`} className="flex items-center gap-2">
+                              <Edit className="h-4 w-4" />
+                              수정
+                            </Link>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem onClick={() => handleTogglePublish(article.id, article.is_published)}>
+                            {article.is_published ? "비공개로 전환" : "게시하기"}
+                          </DropdownMenuItem>
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                삭제
+                              </DropdownMenuItem>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>글을 삭제하시겠습니까?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  이 작업은 되돌릴 수 없습니다. 글이 영구적으로 삭제됩니다.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>취소</AlertDialogCancel>
+                                <AlertDialogAction onClick={() => handleDeleteArticle(article.id)}>
+                                  삭제
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {!loading && articles.length > 0 && filteredArticles.length === 0 && (
                 <div className="text-center py-8">
                   <p className="text-muted-foreground">검색 결과가 없습니다.</p>
                 </div>
