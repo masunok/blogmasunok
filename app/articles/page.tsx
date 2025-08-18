@@ -3,6 +3,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button"
 import { supabase } from "@/lib/supabase"
 import type { ArticleRow } from "@/lib/articles"
+import AdSenseBanner from "@/components/adsense-banner"
 
 export const revalidate = 0
 export const dynamic = "force-dynamic"
@@ -60,6 +61,9 @@ export default async function ArticlesPage() {
 					<h1 className="text-4xl font-bold text-foreground mb-4">모든 글</h1>
 					<p className="text-lg text-muted-foreground">게시된 모든 블로그 글을 확인하세요</p>
 				</div>
+
+				{/* Google AdSense 광고 */}
+				<AdSenseBanner />
 
 				{error ? (
 					<div className="text-center py-12">
