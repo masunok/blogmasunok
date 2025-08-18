@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { ArrowLeft, Calendar, Eye, Edit } from "lucide-react"
 import { fetchArticleById, type ArticleRow } from "@/lib/articles"
+import AdSenseArticleBottom from "@/components/adsense-article-bottom"
 
 export const revalidate = 0
 export const dynamic = "force-dynamic"
@@ -111,6 +112,9 @@ export default async function ArticlePage({ params, searchParams }: PageProps) {
 							</div>
 						</CardContent>
 					</Card>
+
+					{/* Google AdSense 광고 - 아티클 하단 */}
+					<AdSenseArticleBottom />
 				</div>
 			</div>
 		)
